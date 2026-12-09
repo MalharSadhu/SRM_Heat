@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THERMASHIELD — Workplace Heat Risk Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #fafaf9;
+      --bg-card: #ffffff;
+      --bg-muted: #f4f4f5;
+      --line: #e4e4e7;
+      --line-strong: #d4d4d8;
+      --ink: #18181b;
+      --ink-soft: #52525b;
+      --ink-faint: #71717a;
+      --phys: #9a3412;
+      --phys-tint: #fff7ed;
+      --trans: #1e40af;
+      --trans-tint: #eff6ff;
+      --low-bg: #ecfdf5; --low-ink: #065f46;
+      --mod-bg: #fffbeb; --mod-ink: #92400e;
+      --high-bg: #fff7ed; --high-ink: #9a3412;
+      --crit-bg: #fef2f2; --crit-ink: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .navbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-block { display: flex; align-items: center; gap: 12px; }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.03em;
+    }
+
+    .brand-name { font-size: 1.05rem; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+    .brand-tag { font-size: 0.76rem; color: var(--ink-faint); }
+
+    .org-switcher-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-muted);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 6px 12px;
+    }
+
+    .org-switcher-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+
+    .org-select {
+      border: 1px solid var(--line-strong);
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 6px 10px;
+      border-radius: 7px;
+      min-width: 260px;
+      cursor: pointer;
+    }
+
+    .page-wrap { max-width: 1280px; margin: 0 auto; padding: 24px 24px 36px 24px; }
+
+    .entity-header {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+    }
+
+    .entity-header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .entity-title { font-size: 1.35rem; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
+    .entity-desc { font-size: 0.86rem; color: var(--ink-soft); margin-top: 4px; max-width: 860px; }
+
+    .entity-badge {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg-muted);
+      border: 1px solid var(--line-strong);
+      padding: 5px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .header-filings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .header-filings-lbl {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-faint);
+      margin-right: 4px;
+    }
+
+    .chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg-muted);
+      border: 1px solid var(--line-strong);
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .chip-link:hover { background: #ffffff; border-color: var(--ink); }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .section-kicker {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+      margin-bottom: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+
+    @media (max-width: 1024px) {
+      .grid-4, .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .org-select { min-width: 190px; }
+    }
+
+    label.lbl {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      margin-bottom: 5px;
+    }
+
+    select.ctrl, input.ctrl {
+      width: 100%;
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.86rem;
+    }
+
+    select.ctrl:focus, input.ctrl:focus { outline: none; border-color: var(--ink); }
+
+    input[type="range"] { width: 100%; accent-color: var(--ink); margin-top: 8px; }
+
+    .btn-primary, .btn-secondary {
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+      border: 1px solid var(--ink);
+    }
+    .btn-primary:hover { background: #27272a; }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+    }
+    .btn-secondary:hover { background: var(--bg-muted); border-color: var(--ink); }
+
+    .action-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .action-strip-hint {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+
+    .action-strip-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-muted);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+      margin-bottom: 18px;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1024px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .kpi-row { grid-template-columns: 1fr; } }
+
+    .kpi-box {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+
+    .kpi-lbl {
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+      margin-bottom: 6px;
+    }
+
+    .kpi-val {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub { font-size: 0.81rem; color: var(--ink-soft); margin-top: 6px; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 600;
+    }
+    .p-low { background: var(--low-bg); color: var(--low-ink); }
+    .p-mod { background: var(--mod-bg); color: var(--mod-ink); }
+    .p-high { background: var(--high-bg); color: var(--high-ink); }
+    .p-crit { background: var(--crit-bg); color: var(--crit-ink); }
+
+    #heatMap {
+      width: 100%;
+      height: 290px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--bg-muted);
+      z-index: 1;
+    }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+
+    .tab-link {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink-faint);
+      cursor: pointer;
+      margin-bottom: -1px;
+    }
+
+    .tab-link:hover { color: var(--ink); }
+    .tab-link.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    .sec-title { font-size: 0.98rem; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+    .sec-sub { font-size: 0.83rem; color: var(--ink-soft); margin-bottom: 14px; }
+
+    .risk-row { margin-bottom: 12px; }
+    .risk-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 0.82rem;
+      margin-bottom: 2px;
+    }
+    .risk-name { font-weight: 600; color: var(--ink); }
+    .risk-rationale { font-size: 0.76rem; color: var(--ink-faint); margin-top: 2px; }
+    .risk-score-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+    .risk-track { width: 100%; height: 8px; background: var(--bg-muted); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+    .risk-fill-phys { height: 100%; background: var(--phys); border-radius: 999px; transition: width 0.25s ease; }
+    .risk-fill-trans { height: 100%; background: var(--trans); border-radius: 999px; transition: width 0.25s ease; }
+
+    .mono-panel {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.79rem;
+      background: var(--bg-muted);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: var(--ink);
+      line-height: 1.65;
+      overflow-x: auto;
+    }
+
+    pre.json-pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.77rem;
+      background: var(--bg-muted);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      color: var(--ink);
+      overflow-x: auto;
+      max-height: 400px;
+      line-height: 1.5;
+    }
+
+    .filing-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    @media (max-width: 700px) { .filing-list { grid-template-columns: 1fr; } }
+
+    .filing-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-muted);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-decoration: none;
+      color: var(--ink);
+      font-size: 0.83rem;
+      font-weight: 600;
+    }
+    .filing-item:hover { border-color: var(--ink); background: #ffffff; }
+
+    .filing-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      background: #ffffff;
+      border: 1px solid var(--line-strong);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    table.minimal-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    table.minimal-table th, table.minimal-table td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+    table.minimal-table th { font-weight: 600; color: var(--ink-soft); background: var(--bg-muted); }
+
+    .mini-chat-panel { padding: 14px 18px; }
+    .mini-chat-log {
+      max-height: 170px;
+      overflow-y: auto;
+      background: var(--bg-muted);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chat-msg {
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+    .chat-msg.user { background: var(--ink); color: #ffffff; align-self: flex-end; max-width: 85%; }
+    .chat-msg.assistant { background: #ffffff; border: 1px solid var(--line-strong); color: var(--ink); align-self: flex-start; max-width: 92%; }
+    .chat-meta { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; margin-bottom: 2px; }
+
+    details.ollama-cfg {
+      margin-top: 8px;
+      font-size: 0.76rem;
+      color: var(--ink-faint);
+    }
+    details.ollama-cfg summary { cursor: pointer; font-weight: 600; }
+
+    .app-footer {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px 24px 24px;
+      font-size: 0.74rem;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand-block">
+        <div class="brand-mark">TS</div>
+        <div>
+          <div class="brand-name">THERMASHIELD</div>
+          <div class="brand-tag">Workplace Extreme Heat &amp; Shift Continuity Engine · SRM (26MM502E)</div>
+        </div>
+      </div>
+
+      <div class="org-switcher-wrap">
+        <label class="org-switcher-label" for="companyDropdown">Organization</label>
+        <select id="companyDropdown" class="org-select"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <section class="entity-header">
+      <div class="entity-header-top">
+        <div>
+          <div class="entity-title" id="entityTitle">ITC Limited</div>
+          <div class="entity-desc" id="entityDesc"></div>
+        </div>
+        <div class="entity-badge" id="entityBadge">Tier 1 · Multi-Sector Conglomerate</div>
+      </div>
+      <div class="header-filings-bar" id="headerFilingsBar"></div>
+    </section>
+
+    <section class="panel">
+      <div class="grid-3" style="margin-bottom: 14px;">
+        <div>
+          <label class="lbl" for="segmentSelect">Business Segment / Plant Unit</label>
+          <select id="segmentSelect" class="ctrl"></select>
+        </div>
+        <div>
+          <label class="lbl" for="shiftSelect">Shift &amp; Exertion Profile</label>
+          <select id="shiftSelect" class="ctrl"></select>
+        </div>
+        <div>
+          <label class="lbl" for="scenarioSelect">Thermal Stress Scenario</label>
+          <select id="scenarioSelect" class="ctrl">
+            <option value="baseline">Current Baseline</option>
+            <option value="heatwave">2026 Peak Heatwave (+4.5°C)</option>
+            <option value="grid_cut">Grid Power-Cut + Cooling Strain (+6.0°C)</option>
+            <option value="mitigated">Cooling &amp; Shift Controls Applied (-3.5°C)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div>
+          <label class="lbl" for="cityInput">Facility / New Location (India)</label>
+          <input type="text" id="cityInput" class="ctrl" autocomplete="off" value="Haridwar" />
+        </div>
+        <div>
+          <label class="lbl" for="tempInput">Ambient Temperature (°C)</label>
+          <input type="number" id="tempInput" class="ctrl" min="10" max="52" step="0.5" value="36.5" />
+        </div>
+        <div>
+          <label class="lbl" for="rhInput">Relative Humidity (%)</label>
+          <input type="number" id="rhInput" class="ctrl" min="5" max="100" step="1" value="48" />
+        </div>
+        <div>
+          <label class="lbl">&nbsp;</label>
+          <button type="button" class="btn-secondary" style="width:100%;" id="refreshWxBtn">↻ Sync Live Weather</button>
+        </div>
+      </div>
+
+      <div class="section-kicker" style="margin-top: 14px;">Configurable Facility &amp; Climate Scenario Assumptions (Editable by Operations Manager)</div>
+      <div class="grid-4" style="margin-bottom: 12px;">
+        <div>
+          <label class="lbl" for="processHeatInput">Equipment / Process Heat Offset (°C)</label>
+          <input type="number" id="processHeatInput" class="ctrl" min="0" max="15" step="0.5" value="2.5" />
+        </div>
+        <div>
+          <label class="lbl" for="lossSensitivityInput">Shift Rest-to-Output Loss Factor (0.1–1.0)</label>
+          <input type="number" id="lossSensitivityInput" class="ctrl" min="0.1" max="1.0" step="0.05" value="0.35" />
+        </div>
+        <div>
+          <label class="lbl" for="ipccScenarioSelect">IPCC AR6 Warming Trajectory</label>
+          <select id="ipccScenarioSelect" class="ctrl">
+            <option value="ssp245">IPCC SSP2-4.5 (Moderate · +0.15°C/yr)</option>
+            <option value="ssp585">IPCC SSP5-8.5 (High · +0.30°C/yr)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl" for="horizonSlider">Forecast Horizon: <strong id="horizonLabel">0</strong> yrs (Year <span id="horizonEndYear">2026</span>)</label>
+          <input type="range" id="horizonSlider" min="0" max="12" value="0" />
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div>
+          <label class="lbl" for="headcountInput">Shift Workers (Headcount)</label>
+          <input type="number" id="headcountInput" class="ctrl" min="10" max="5000" step="10" value="250" />
+        </div>
+        <div>
+          <label class="lbl" for="wageInput">Loaded Cost / Worker-Hr (₹)</label>
+          <input type="number" id="wageInput" class="ctrl" min="50" max="2000" step="10" value="210" />
+        </div>
+        <div>
+          <label class="lbl" for="daysInput">High-Heat Days / Year</label>
+          <input type="number" id="daysInput" class="ctrl" min="5" max="240" step="5" value="75" />
+        </div>
+        <div>
+          <label class="lbl" for="kriThresholdInput">KRI Cost Escalation Trigger (₹ Lakhs/yr)</label>
+          <input type="number" id="kriThresholdInput" class="ctrl" min="1" max="500" step="1" value="15" />
+        </div>
+      </div>
+
+      <div class="action-strip">
+        <div class="action-strip-hint" id="baseSiteHint">
+          Original site: <strong>Haridwar</strong> (2026). Enter a new city or move Forecast Horizon, then click <strong>Generate Forecasted Risks</strong>.
+        </div>
+        <div class="action-strip-btns">
+          <button type="button" class="btn-primary" id="generateForecastBtn">Generate Forecasted Risks</button>
+          <button type="button" class="btn-secondary" id="resetOriginalBtn">↺ Reset to Original Site</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="status-line">
+      <div id="wxStatusText">Initializing live weather feed...</div>
+      <div id="wxRawText" style="font-family: 'JetBrains Mono', monospace; font-size: 0.77rem;"></div>
+    </div>
+
+    <section class="kpi-row">
+      <div class="kpi-box">
+        <div class="kpi-lbl">Effective Shift Heat Index</div>
+        <div class="kpi-val" id="kpiHi">-- °C</div>
+        <div class="kpi-sub" id="kpiHiBand"></div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">Composite Heat Risk (50/50 Avg)</div>
+        <div class="kpi-val" id="kpiCompRisk">-- / 100</div>
+        <div class="kpi-sub" id="kpiPhysTrans"></div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">Forecast Heat Risk (<span id="kpiFcYear">2026</span>)</div>
+        <div class="kpi-val" id="kpiFcRisk">-- / 100</div>
+        <div class="kpi-sub" id="kpiFcHi"></div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">Annual Shift Heat Cost</div>
+        <div class="kpi-val" id="kpiCost">₹ -- L</div>
+        <div class="kpi-sub" id="kpiHours"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+        <div class="sec-title" id="mapHeading" style="margin-bottom: 0;">Location Heat-Stress Map</div>
+        <div id="mapCoordsText" style="font-family: 'JetBrains Mono', monospace; font-size: 0.77rem; color: var(--ink-faint);"></div>
+      </div>
+      <div id="heatMap"></div>
+    </section>
+
+    <nav class="tabs-bar">
+      <button type="button" class="tab-link active" data-tab="tab1">1. Heat Risk Breakdown &amp; Forecast</button>
+      <button type="button" class="tab-link" data-tab="tab2">2. Formulas &amp; 5 Heat Dimensions</button>
+      <button type="button" class="tab-link" data-tab="tab3">3. Gatekeeper &amp; Filings</button>
+      <button type="button" class="tab-link" data-tab="tab4">4. Live HTTP &amp; JSON Audit</button>
+      <button type="button" class="tab-link" data-tab="tab5">5. Disclosure &amp; Benchmarks</button>
+      <button type="button" class="tab-link" data-tab="tab6">6. Heat Expansion Site Screener</button>
+    </nav>
+
+    <div class="tab-section active" id="tab1">
+      <div class="grid-2">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:4px;">
+            <div class="sec-title" id="barChartTitle" style="margin-bottom:0;">Physical vs. Transition Heat Risks</div>
+            <span class="pill p-mod" id="riskModeBadge">Filing Baseline</span>
+          </div>
+          <div class="sec-sub">
+            <span style="color: var(--phys); font-weight: 600;">■ Physical Heat Risks</span> (ambient, equipment &amp; cooling load) &nbsp;·&nbsp;
+            <span style="color: var(--trans); font-weight: 600;">■ Thermal Transition Risks</span> (OHS heat rules, cooling capex &amp; peak power tariffs)
+          </div>
+          <div id="nativeRiskBars"></div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-title">Heat Index (°C) &amp; Heat-Risk Trajectory</div>
+          <div class="sec-sub" id="trajectorySub">Deterministic scenario sensitivity curve anchored to selected IPCC AR6 pathway.</div>
+          <canvas id="forecastLineChart" height="235"></canvas>
+        </div>
+      </div>
+
+      <section class="panel mini-chat-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div class="sec-title" style="margin-bottom:0; font-size:0.9rem;">Ask About These Heat Risks</div>
+          <span class="pill p-low" id="riskForecastStatusPill">Filing Risks Active</span>
+        </div>
+
+        <div class="mini-chat-log" id="chatLog">
+          <div class="chat-msg assistant">
+            <div class="chat-meta">THERMASHIELD Q&amp;A</div>
+            Ask what any Physical or Transition heat risk means, how OSHA-NIOSH rest breaks drive rupee shift costs, or how forecasted risks shift for a new city/year.
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="chatInput" class="ctrl" autocomplete="off" placeholder="Ask about a heat risk above (e.g., How is Annual Shift Heat Cost calculated here?)..." />
+          <button type="button" class="btn-primary" id="sendChatBtn" style="white-space:nowrap;">Ask</button>
+        </div>
+
+        <details class="ollama-cfg">
+          <summary>Ollama settings</summary>
+          <div class="grid-2" style="margin-top:6px;">
+            <input type="text" id="ollamaUrlInput" class="ctrl" autocomplete="off" value="http://localhost:11434" />
+            <input type="text" id="ollamaModelInput" class="ctrl" autocomplete="off" value="llama3.2" />
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <div class="tab-section" id="tab2">
+      <div class="panel">
+        <div class="sec-title">Live Substituted Heat &amp; Shift-Loss Equations</div>
+        <div class="sec-sub">Real-time substitution using NOAA/OSHA-NIOSH Rothfusz Heat Index, official NIOSH work-rest bands, and equal-weighted risk averages.</div>
+        <div class="mono-panel" id="liveFormulasBox"></div>
+      </div>
+      <div class="grid-3" id="dimensionsGrid"></div>
+    </div>
+
+    <div class="tab-section" id="tab3">
+      <div class="panel">
+        <div class="sec-title" id="gateHeader">Operational Gatekeeper Flowchart &amp; KRI Triggers</div>
+        <div class="sec-sub" id="gateActionCopy"></div>
+        <div style="overflow-x: auto; padding: 6px 0;">
+          <div id="gateFlowchartSvg"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="sec-title" id="filingsHeader">Verified Company Filings &amp; Reference PDFs</div>
+        <div class="sec-sub" id="filingsScopeDesc"></div>
+        <div class="filing-list" id="filingLinksGrid"></div>
+      </div>
+    </div>
+
+    <div class="tab-section" id="tab4">
+      <div class="panel">
+        <div class="sec-title">Live HTTP GET Endpoints</div>
+        <div class="mono-panel" id="httpEndpointsBox"></div>
+      </div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="sec-title">Open-Meteo Live JSON Response</div>
+          <pre class="json-pre" id="liveWxJsonBox">{}</pre>
+        </div>
+        <div class="panel">
+          <div class="sec-title">OSHA-NIOSH &amp; Risk State JSON</div>
+          <pre class="json-pre" id="nioshJsonBox">{}</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-section" id="tab5">
+      <div class="panel">
+        <div class="sec-title">Read-Me, Disclosure Honesty &amp; Methodology Transparency</div>
+        <div class="sec-sub" id="readmeCopy" style="margin-bottom: 12px; line-height: 1.65;"></div>
+        <div class="mono-panel">
+          <strong>Why Deterministic Physics + IPCC Scenarios + Targeted LLM (Instead of Supervised ML):</strong><br/>
+          • <strong>No Confidential Shop-Floor Labels:</strong> Indian BRSR filings do not publish historical shift-level WBGT sensor logs or hourly output losses; training Regression or XGBoost on synthetic data would be circular.<br/>
+          • <strong>Standard Thermodynamic &amp; Safety Equations:</strong> Uses the official NOAA/OSHA-NIOSH Rothfusz Heat Index regression and OSHA-NIOSH work/rest bands (`<91°F` up to `>115°F`).<br/>
+          • <strong>Equal Weighting &amp; Citable Warming Scenarios:</strong> Uses simple `50/50` equal averages (standard MCDA baseline) and IPCC AR6 warming rates (`SSP2-4.5` / `SSP5-8.5`) rather than arbitrary decimals.<br/>
+          • <strong>External Benchmarks:</strong> IPCC Interactive Atlas / World Bank CCKP (regional warming projections), Open Supply Hub (facility footprints), and OSHA-NIOSH Heat Safety Guidance.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="sec-title">Register New FY Filing (Future Report Workflow)</div>
+        <div class="sec-sub">Static GitHub Pages cannot auto-crawl external PDFs due to browser CORS, so analysts can register a newly published FY filing here to append it to the active company's links and disclosure log.</div>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div>
+            <label class="lbl" for="newFilingTitle">Report Title &amp; FY</label>
+            <input type="text" id="newFilingTitle" class="ctrl" autocomplete="off" placeholder="e.g., ITC Sustainability Report 2027" />
+          </div>
+          <div>
+            <label class="lbl" for="newFilingBadge">Tag / Page</label>
+            <input type="text" id="newFilingBadge" class="ctrl" autocomplete="off" placeholder="e.g., FY 2026-27" />
+          </div>
+          <div>
+            <label class="lbl" for="newFilingUrl">Report URL</label>
+            <input type="text" id="newFilingUrl" class="ctrl" autocomplete="off" placeholder="https://..." />
+          </div>
+        </div>
+        <button type="button" class="btn-secondary" id="addFilingBtn">+ Add Filing to Active Organization</button>
+      </div>
+
+      <div class="panel">
+        <div class="sec-title">Data Layers &amp; Assumptions Matrix</div>
+        <table class="minimal-table" style="margin-top: 10px;">
+          <thead>
+            <tr>
+              <th>Data Layer</th>
+              <th>Source / Basis</th>
+              <th>Classification</th>
+            </tr>
+          </thead>
+          <tbody id="assumpTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-section" id="tab6">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+          <div>
+            <div class="sec-title">Heat &amp; Cooling Readiness Site Screener</div>
+            <div class="sec-sub" style="margin-bottom:0;">
+              Screens candidate industrial cities strictly on <strong>live/forecast Shift Heat Index</strong>, <strong>OSHA-NIOSH rest-break rupee loss</strong>, and <strong>4 Heat &amp; Cooling Readiness criteria</strong> (editable analyst inputs, 1–5 scale).
+            </div>
+          </div>
+          <button type="button" class="btn-primary" id="runSiteScreenerBtn">Screen &amp; Rank Candidate Cities</button>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div>
+            <label class="lbl" for="addCandidateCityInput">Add Custom Candidate City</label>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="addCandidateCityInput" class="ctrl" autocomplete="off" placeholder="e.g., Coimbatore or Indore" />
+              <button type="button" class="btn-secondary" id="addCandidateCityBtn" style="white-space:nowrap;">+ Add City</button>
+            </div>
+          </div>
+          <div>
+            <label class="lbl" for="climateWeightSlider">Weight: Ambient &amp; Shift Heat Fit (<span id="climateWeightVal">50</span>%)</label>
+            <input type="range" id="climateWeightSlider" min="10" max="90" step="5" value="50" />
+          </div>
+          <div>
+            <label class="lbl">Weight: Cooling &amp; Heat-Mitigation Readiness</label>
+            <div class="mono-panel" style="padding:7px 10px;"><strong id="gapWeightVal">50</strong>% (Grid Cooling, HVAC, Shift Flex, Acclimatization)</div>
+          </div>
+        </div>
+
+        <div class="sec-title" style="font-size:0.86rem; margin-bottom:6px;">Facility Heat-Readiness Inputs (Editable Analyst Ratings: 1 = Low Readiness · 5 = High Heat Readiness)</div>
+        <div style="overflow-x:auto; margin-bottom:14px;">
+          <table class="minimal-table" id="siteGapInputTable">
+            <thead>
+              <tr>
+                <th>Candidate City</th>
+                <th>Summer Grid &amp; Cooling Power (1–5)</th>
+                <th>HVAC / Evaporative Cooling Fit (1–5)</th>
+                <th>Off-Peak / Night Shift Flex (1–5)</th>
+                <th>Workforce Heat Acclimatization (1–5)</th>
+              </tr>
+            </thead>
+            <tbody id="siteGapInputBody"></tbody>
+          </table>
+        </div>
+
+        <div class="sec-title" style="font-size:0.9rem;">Ranked Heat-Continuity Shortlist</div>
+        <div style="overflow-x:auto; margin-top:8px;">
+          <table class="minimal-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>City</th>
+                <th>Live / Target Heat Index</th>
+                <th>Annual Shift Heat Cost</th>
+                <th>Thermal Fit (0–100)</th>
+                <th>Cooling Readiness (0–100)</th>
+                <th>Overall Site Score</th>
+              </tr>
+            </thead>
+            <tbody id="siteRankResultBody">
+              <tr><td colspan="7" style="color:var(--ink-faint);">Click <strong>Screen &amp; Rank Candidate Cities</strong> to fetch live telemetry and score candidates.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mono-panel" id="siteScreenerSummary" style="margin-top:12px;">
+          Heat-continuity trade-off synthesis will appear here after screening candidate cities.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    © 2026 THERMASHIELD · All rights reserved to CB.BU.P2ASB25098
+  </footer>
+
+  <script>
+    const IPCC_SCENARIOS = {
+      ssp245: { label: "IPCC SSP2-4.5 (Moderate)", tempDriftC: 0.15, riskGrowthBeta: 0.015 },
+      ssp585: { label: "IPCC SSP5-8.5 (High)", tempDriftC: 0.30, riskGrowthBeta: 0.030 }
+    };
+
+    const COMPANIES = {
+      "ITC Limited": {
+        dropdownLabel: "ITC Limited (Tier 1 · Multi-Sector)",
+        tier: "Tier 1 · Multi-Sector Conglomerate",
+        disclosureScope: "Standalone Sustainability Report + Consolidated BRSR + ESG Fact Book (2026)",
+        disclosedVsModeled: "Disclosed: Operating segments, plant hubs, and TCFD/BRSR workplace safety & climate disclosures. Modeled: Shift Heat Index, equipment heat offset, and OSHA rest-break rupee loss.",
+        defaultHeadcount: 250,
+        defaultWage: 210,
+        reports: [
+          { title: "ITC Sustainability Report 2026", badge: "PDF Page 6", url: "https://itcportal.com/content/dam/itc-corporate/pdfs/sustainability-report/itc-sustainability-report-2026.pdf#page=6" },
+          { title: "ITC Report & Accounts 2026", badge: "PDF Page 6", url: "https://itcportal.com/content/dam/itc-corporate/open-pdfs/report-and-accounts/ITC-Report-and-Accounts-2026.pdf#page=6" },
+          { title: "ITC Consolidated BRSR 2026", badge: "PDF Page 1", url: "https://itcportal.com/content/dam/itc-corporate/investors/annual-report-2026/itc-r-and-a-brsr-2026.pdf#page=1" },
+          { title: "ITC ESG Fact Book 2026", badge: "PDF Page 2", url: "https://itcportal.com/content/dam/itc-corporate/pdfs/itc-publications/itc-esg-factbook-2026.pdf#page=2" }
+        ],
+        riskItems: {
+          p1: { name: "Ambient & Humid Heatwave Load", type: "Physical", note: "Elevated summer temperatures and humidity raising shift Heat Index across plant hubs." },
+          p2: { name: "Processing & Boiler Thermal Load", type: "Physical", note: "Internal packaging, pulp/paper, and food-processing line heat compounding outdoor weather." },
+          p3: { name: "Peak-Summer Cooling & Grid Strain", type: "Physical", note: "High HVAC/chiller demand during summer peak power load windows." },
+          t1: { name: "Workplace Heat-Safety & OHS Rules", type: "Transition", note: "Tightening occupational heat-stress rules, mandatory rest breaks, and BRSR safety audits." },
+          t2: { name: "High-Efficiency Cooling Retrofit Capex", type: "Transition", note: "Capital upgrades for industrial ventilation, spot cooling, and insulated roofing." },
+          t3: { name: "Summer Peak Tariff & Solar Cooling Shift", type: "Transition", note: "Rising summer daytime power tariffs driving transition to captive solar cooling." }
+        },
+        segments: {
+          "FMCG — Foods, Personal Care & Matches/Agarbatti": { city: "Haridwar", lat: 29.9457, lon: 78.1642, defaultTemp: 36.5, defaultRh: 48, physMult: 1.15, transMult: 1.20, coolingVuln: 0.72, processHeatC: 2.5, tBases: [64, 58, 62] },
+          "Paperboards & Specialty Papers": { city: "Bhadrachalam", lat: 17.6688, lon: 80.8936, defaultTemp: 39.5, defaultRh: 44, physMult: 1.30, transMult: 1.15, coolingVuln: 0.82, processHeatC: 4.2, tBases: [58, 67, 55] },
+          "Packaging & Printing": { city: "Chennai", lat: 13.0827, lon: 80.2707, defaultTemp: 35.0, defaultRh: 68, physMult: 1.12, transMult: 1.10, coolingVuln: 0.65, processHeatC: 2.0, tBases: [53, 55, 51] },
+          "Agri Business & Leaf Tobacco": { city: "Guntur", lat: 16.3067, lon: 80.4365, defaultTemp: 40.0, defaultRh: 46, physMult: 1.32, transMult: 1.20, coolingVuln: 0.85, processHeatC: 3.5, tBases: [61, 60, 66] },
+          "IT Services & Hospitality Facilities": { city: "Bengaluru", lat: 12.9716, lon: 77.5946, defaultTemp: 29.5, defaultRh: 52, physMult: 0.85, transMult: 0.95, coolingVuln: 0.44, processHeatC: 0.5, tBases: [45, 48, 50] }
+        }
+      },
+      "Tata Consumer Products": {
+        dropdownLabel: "Tata Consumer Products (Tier 1 · Multi-Sector)",
+        tier: "Tier 1 · Multi-Sector Conglomerate",
+        disclosureScope: "Sustainability Report + Consolidated BRSR (FY 2025–26)",
+        disclosedVsModeled: "Disclosed: Tea/coffee estate footprints, packaged food plants, and BRSR/TCFD safety disclosures. Modeled: Shift Heat Index, radiant exposure, and OSHA rest-break rupee loss.",
+        defaultHeadcount: 220,
+        defaultWage: 205,
+        reports: [
+          { title: "Tata Consumer Sustainability Report FY 2025–26", badge: "PDF Page 4", url: "https://www.tataconsumer.com/sites/g/files/gfwrlq316/files/2026-08/Tata_Consumer_Products_Sustainability_Report_2025_26.pdf#page=4" },
+          { title: "Tata Consumer BRSR FY 2025–26", badge: "PDF Page 1", url: "https://www.tataconsumer.com/sites/g/files/gfwrlq316/files/2026-05/BUSINESS_RESPONSIBILITY_AND_SUSTAINABILITY_REPORT_FY%202025_26.pdf#page=1" }
+        ],
+        riskItems: {
+          p1: { name: "Estate & Processing Heatwave Load", type: "Physical", note: "Elevated summer heat and humidity impacting outdoor estate and plant workers." },
+          p2: { name: "Drying, Roasting & Packaging Heat", type: "Physical", note: "Thermal output from tea/coffee drying, spice roasting, and food processing lines." },
+          p3: { name: "Peak-Summer Cooling & Power Strain", type: "Physical", note: "Cooling equipment strain and voltage fluctuations during peak summer heatwaves." },
+          t1: { name: "Worker Heat-Stress & OHS Compliance", type: "Transition", note: "Stricter hydration, shade, and work-rest audit norms under BRSR Principle 3." },
+          t2: { name: "Facility Ventilation & Cooling Capex", type: "Transition", note: "Capital expenditure required to retrofit processing sheds with active cooling." },
+          t3: { name: "Low-Carbon Cooling & Tariff Transition", type: "Transition", note: "Transition toward solar-backed cooling and energy-efficient chillers." }
+        },
+        segments: {
+          "India Beverages — Tea & Coffee Plantations": { city: "Jorhat", lat: 26.7509, lon: 94.2037, defaultTemp: 33.5, defaultRh: 74, physMult: 1.22, transMult: 1.24, coolingVuln: 0.74, processHeatC: 2.8, tBases: [66, 62, 64] },
+          "India Foods — Salt, Pulses & Spices Processing": { city: "Mithapur", lat: 22.4114, lon: 69.0055, defaultTemp: 37.5, defaultRh: 56, physMult: 1.28, transMult: 1.18, coolingVuln: 0.79, processHeatC: 3.6, tBases: [59, 61, 58] },
+          "Ready-to-Drink & Packaging Units": { city: "Sri City", lat: 13.5530, lon: 80.0268, defaultTemp: 36.5, defaultRh: 64, physMult: 1.18, transMult: 1.14, coolingVuln: 0.68, processHeatC: 2.2, tBases: [55, 57, 54] },
+          "Supply Warehousing & Corporate Offices": { city: "Mumbai", lat: 19.0760, lon: 72.8777, defaultTemp: 33.0, defaultRh: 70, physMult: 0.95, transMult: 1.00, coolingVuln: 0.52, processHeatC: 1.0, tBases: [49, 50, 52] }
+        }
+      },
+      "Divgi-TTS": {
+        dropdownLabel: "Divgi-TTS (Tier 2 · Single Sector: Auto Mfg)",
+        tier: "Tier 2 · Single-Sector Manufacturer",
+        disclosureScope: "Annual Report with Embedded BRSR Section (No Standalone Sustainability Report)",
+        disclosedVsModeled: "Disclosed: Auto drivetrain plants (Pune/Shirwal/Sirsi) and embedded BRSR. Modeled: Furnace/machining heat offset, shift headcount, and OSHA rest-break rupee loss.",
+        defaultHeadcount: 95,
+        defaultWage: 240,
+        reports: [
+          { title: "Divgi-TTS Annual Report & Embedded BRSR", badge: "PDF Page 127", url: "https://www.bseindia.com/xml-data/corpfiling/AttachHis/cc55b4f6-f78c-4f65-933f-1752c98e0e67.pdf#page=127" },
+          { title: "Divgi-TTS Annual Reports Portal", badge: "Archive", url: "https://divgi-tts.com/annual-reports/" }
+        ],
+        riskItems: {
+          p1: { name: "Summer Ambient & Shop-Floor Heat", type: "Physical", note: "High summer ambient heat across Maharashtra/Karnataka industrial belts." },
+          p2: { name: "Furnace & CNC Machining Thermal Load", type: "Physical", note: "Heat-treatment furnaces and heavy CNC lines elevating shop-floor temperatures." },
+          p3: { name: "Grid Peak Load & Cooling Continuity", type: "Physical", note: "Summer grid strain threatening shop-floor ventilation and chiller continuity." },
+          t1: { name: "OEM Safety Audits & Heat-Stress Norms", type: "Transition", note: "Automaker Tier-1 supplier audits on shop-floor thermal safety and rest cycles." },
+          t2: { name: "Shop-Floor Cooling & Exhaust Capex", type: "Transition", note: "Capital upgrades for heat extraction, spot cooling, and insulated bays." },
+          t3: { name: "Solar Power & Peak Tariff Transition", type: "Transition", note: "Shifting heavy daytime cooling/machining loads to rooftop/captive solar." }
+        },
+        segments: {
+          "Auto Drivetrain & Heat-Treatment — Shirwal / Bhosari": { city: "Pune", lat: 18.5204, lon: 73.8567, defaultTemp: 37.0, defaultRh: 38, physMult: 1.32, transMult: 1.26, coolingVuln: 0.84, processHeatC: 4.5, tBases: [56, 74, 63] },
+          "Precision Synchronizer & Component Line — Sirsi": { city: "Hubballi", lat: 15.3647, lon: 75.1240, defaultTemp: 35.5, defaultRh: 44, physMult: 1.22, transMult: 1.20, coolingVuln: 0.78, processHeatC: 3.6, tBases: [53, 69, 59] }
+        }
+      },
+      "Rupa & Company": {
+        dropdownLabel: "Rupa & Company (Tier 2 · Single Sector: Apparel)",
+        tier: "Tier 2 · Single-Sector Manufacturer",
+        disclosureScope: "Standalone BRSR PDF + Annual Report (No Separate Climate Report)",
+        disclosedVsModeled: "Disclosed: Apparel/knitwear hubs (Kolkata/Tiruppur) and FY 2025–26 BRSR. Modeled: Dyeing/steam-press heat offset, shift headcount, and OSHA rest-break rupee loss.",
+        defaultHeadcount: 110,
+        defaultWage: 165,
+        reports: [
+          { title: "Rupa & Company BRSR FY 2025–26", badge: "PDF Page 1", url: "https://rupa.co.in/livesite/wp-content/uploads/2025/Business_Responsibility_and_Sustainability_Report_2025-26.pdf#page=1" },
+          { title: "Rupa & Company BRSR Resource Note", badge: "PDF Page 29", url: "https://rupa.co.in/livesite/wp-content/uploads/2025/Business_Responsibility_and_Sustainability_Report_2025-26.pdf#page=29" }
+        ],
+        riskItems: {
+          p1: { name: "Hot-Humid Summer Shop-Floor Load", type: "Physical", note: "High heat and humidity across Kolkata and Tiruppur knitwear clusters." },
+          p2: { name: "Dyeing, Steam-Press & Boiler Heat", type: "Physical", note: "Internal steam pressing and wet-processing heat raising indoor Heat Index." },
+          p3: { name: "Ventilation & Cooling Power Strain", type: "Physical", note: "Summer grid load impacting high-density stitching and finishing floor cooling." },
+          t1: { name: "Apparel Buyer OHS & Ventilation Audits", type: "Transition", note: "Retail buyer compliance audits for indoor thermal comfort and rest breaks." },
+          t2: { name: "Evaporative Cooling & Ducting Capex", type: "Transition", note: "Capital cost of retrofitting dense stitching lines with evaporative/HVAC cooling." },
+          t3: { name: "Clean Boiler & Summer Tariff Shift", type: "Transition", note: "Transitioning steam/boiler systems and managing summer peak electricity tariffs." }
+        },
+        segments: {
+          "Apparel & Knitwear Mfg — Kolkata / Domjur Hub": { city: "Kolkata", lat: 22.5726, lon: 88.3639, defaultTemp: 36.0, defaultRh: 72, physMult: 1.26, transMult: 1.28, coolingVuln: 0.82, processHeatC: 3.1, tBases: [60, 72, 65] },
+          "Knitwear & Dyeing Ops — Tiruppur Hub": { city: "Tiruppur", lat: 11.1085, lon: 77.3411, defaultTemp: 36.5, defaultRh: 58, physMult: 1.28, transMult: 1.25, coolingVuln: 0.78, processHeatC: 3.3, tBases: [59, 68, 63] }
+        }
+      }
+    };
+
+    const SHIFTS = {
+      "Day Peak Shift (10:00–18:00) — Shop-Floor & Line Ops": { metabolic: 1.20, radiantC: 2.0, unacclim: 0.25, defaultSensitivity: 0.35 },
+      "Day Peak Shift (10:00–18:00) — Warehouse & Logistics": { metabolic: 1.35, radiantC: 3.5, unacclim: 0.35, defaultSensitivity: 0.45 },
+      "Daytime Outdoor / Yard & Field Operations": { metabolic: 1.45, radiantC: 5.0, unacclim: 0.45, defaultSensitivity: 0.60 },
+      "Night / Off-Peak Shift (22:00–06:00) — Shift Operations": { metabolic: 1.05, radiantC: 0.5, unacclim: 0.20, defaultSensitivity: 0.20 }
+    };
+
+    const RECOMMENDED_CITIES_BY_COMPANY = {
+      "ITC Limited": [
+        { city: "Haridwar", gridCooling: 4, hvacFit: 3, shiftFlex: 4, acclimatization: 4 },
+        { city: "Bhadrachalam", gridCooling: 3, hvacFit: 3, shiftFlex: 3, acclimatization: 4 },
+        { city: "Sri City", gridCooling: 4, hvacFit: 5, shiftFlex: 4, acclimatization: 4 },
+        { city: "Bengaluru", gridCooling: 5, hvacFit: 5, shiftFlex: 4, acclimatization: 5 }
+      ],
+      "Tata Consumer Products": [
+        { city: "Jorhat", gridCooling: 3, hvacFit: 3, shiftFlex: 3, acclimatization: 4 },
+        { city: "Coimbatore", gridCooling: 4, hvacFit: 4, shiftFlex: 4, acclimatization: 5 },
+        { city: "Sri City", gridCooling: 4, hvacFit: 5, shiftFlex: 4, acclimatization: 4 },
+        { city: "Bengaluru", gridCooling: 5, hvacFit: 5, shiftFlex: 4, acclimatization: 5 }
+      ],
+      "Divgi-TTS": [
+        { city: "Pune", gridCooling: 4, hvacFit: 4, shiftFlex: 4, acclimatization: 4 },
+        { city: "Sanand", gridCooling: 4, hvacFit: 4, shiftFlex: 4, acclimatization: 3 },
+        { city: "Sri City", gridCooling: 4, hvacFit: 5, shiftFlex: 4, acclimatization: 4 },
+        { city: "Coimbatore", gridCooling: 4, hvacFit: 4, shiftFlex: 4, acclimatization: 5 }
+      ],
+      "Rupa & Company": [
+        { city: "Kolkata", gridCooling: 3, hvacFit: 3, shiftFlex: 4, acclimatization: 4 },
+        { city: "Tiruppur", gridCooling: 4, hvacFit: 4, shiftFlex: 4, acclimatization: 4 },
+        { city: "Ludhiana", gridCooling: 3, hvacFit: 4, shiftFlex: 4, acclimatization: 3 },
+        { city: "Indore", gridCooling: 4, hvacFit: 4, shiftFlex: 4, acclimatization: 4 }
+      ]
+    };
+
+    let wxState = {
+      city: "Haridwar",
+      lat: 29.9457,
+      lon: 78.1642,
+      tempC: 36.5,
+      rh: 48,
+      tmax7d: 38.5,
+      status: "Baseline loaded",
+      wxUrl: "https://api.open-meteo.com/v1/forecast?latitude=29.9457&longitude=78.1642&current=temperature_2m,relative_humidity_2m",
+      rawWx: {}
+    };
+
+    let candidateCityRows = [];
+    let forecastedRiskSet = null;
+    let latestSnapshot = {};
+    let mapInstance = null;
+    let mapCircle = null;
+    let lineChart = null;
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+    function appendChat(role, meta, text) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = `chat-msg ${role}`;
+      div.innerHTML = `<div class="chat-meta">${meta}</div>${text.replace(/</g, "&lt;").replace(/>/g, "&gt;")}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function updateMap(city, lat, lon, hiC, compRisk) {
+      document.getElementById("mapHeading").textContent = `Location Heat-Stress Map — ${city}`;
+      document.getElementById("mapCoordsText").textContent = `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E · Heat Index ${hiC.toFixed(1)}°C`;
+
+      if (typeof L === "undefined") {
+        document.getElementById("heatMap").innerHTML =
+          `<div style="padding:24px;font-size:0.85rem;color:#52525b;">Map library unavailable offline · Location: <strong>${city}</strong> (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E) · Risk: <strong>${compRisk}/100</strong></div>`;
+        return;
+      }
+
+      if (!mapInstance) {
+        mapInstance = L.map("heatMap", { scrollWheelZoom: false }).setView([lat, lon], 8);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 19
+        }).addTo(mapInstance);
+      } else {
+        mapInstance.setView([lat, lon], 8);
+      }
+
+      const radiusMeters = 8000 + Math.round(compRisk * 350);
+      if (mapCircle) mapInstance.removeLayer(mapCircle);
+      mapCircle = L.circle([lat, lon], {
+        color: "#9a3412",
+        fillColor: "#c2410c",
+        fillOpacity: 0.22,
+        weight: 2,
+        radius: radiusMeters
+      })
+        .addTo(mapInstance)
+        .bindPopup(`<strong>${city}</strong><br/>Heat Index: ${hiC.toFixed(1)}°C<br/>Composite Risk: ${compRisk}/100`);
+    }
+
+    function computeHeatIndex(tempC, rh) {
+      const tF = (tempC * 9) / 5 + 32;
+      const simple = 0.5 * (tF + 61 + (tF - 68) * 1.2 + rh * 0.094);
+      let hiF;
+      if ((simple + tF) / 2 < 80) {
+        hiF = (simple + tF) / 2;
+      } else {
+        hiF =
+          -42.379 +
+          2.04901523 * tF +
+          10.14333127 * rh -
+          0.22475541 * tF * rh -
+          0.00683783 * tF * tF -
+          0.05481717 * rh * rh +
+          0.00122874 * tF * tF * rh +
+          0.00085282 * tF * rh * rh -
+          0.00000199 * tF * tF * rh * rh;
+        if (rh < 13 && tF >= 80 && tF <= 112) {
+          hiF -= ((13 - rh) / 4) * Math.sqrt((17 - Math.abs(tF - 95)) / 17);
+        } else if (rh > 85 && tF >= 80 && tF <= 87) {
+          hiF += ((rh - 85) / 10) * ((87 - tF) / 5);
+        }
+      }
+      const hiC = ((hiF - 32) * 5) / 9;
+      return { hiC: Number(hiC.toFixed(2)), hiF: Number(hiF.toFixed(1)) };
+    }
+
+    function getNioshBand(hiF) {
+      if (hiF < 91) {
+        return { label: "Lower Risk (<91°F)", cls: "p-low", workRest: "45m work / 15m rest", restFraction: 0.25, controls: "Hydration every 20 min, shade/airflow access." };
+      }
+      if (hiF < 103) {
+        return { label: "Moderate Risk (91–102°F)", cls: "p-mod", workRest: "40m work / 20m rest", restFraction: 0.3333, controls: "Mandatory cool water breaks, spot ventilation." };
+      }
+      if (hiF <= 115) {
+        return { label: "High Risk (103–115°F)", cls: "p-high", workRest: "30m work / 30m rest", restFraction: 0.50, controls: "Shift heavy tasks to cooler hours, active cooling/mist." };
+      }
+      return { label: "Extreme Risk (>115°F)", cls: "p-crit", workRest: "15m work / 45m rest (or stop)", restFraction: 0.75, controls: "Stop uncooled high-exertion work, emergency standby." };
+    }
+
+    async function fetchLiveWeatherByCoords(city, lat, lon, fallbackTemp, fallbackRh) {
+      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m&daily=temperature_2m_max&past_days=7&forecast_days=3`;
+      wxState.city = city;
+      wxState.lat = lat;
+      wxState.lon = lon;
+      wxState.wxUrl = wxUrl;
+      wxState.status = `Syncing live Open-Meteo for ${city}...`;
+      recalculate();
+
+      try {
+        const res = await fetch(wxUrl);
+        const data = await res.json();
+        const curr = data.current || {};
+        const tmaxArr = (data.daily && data.daily.temperature_2m_max) || [];
+        const liveTemp = Number(curr.temperature_2m ?? fallbackTemp);
+        const liveRh = Number(curr.relative_humidity_2m ?? fallbackRh);
+        const tmax7d = tmaxArr.length ? Math.max(...tmaxArr.map(Number)) : liveTemp;
+
+        wxState = {
+          city,
+          lat,
+          lon,
+          tempC: liveTemp,
+          rh: liveRh,
+          tmax7d: Number(tmax7d.toFixed(1)),
+          status: `Live Open-Meteo OK (HTTP ${res.status}) · ${city} (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`,
+          wxUrl,
+          rawWx: data
+        };
+
+        const scen = document.getElementById("scenarioSelect").value;
+        const delta = scen === "heatwave" ? 4.5 : scen === "grid_cut" ? 6.0 : scen === "mitigated" ? -3.5 : 0;
+        document.getElementById("tempInput").value = clamp(Number((liveTemp + delta).toFixed(1)), 10, 52);
+        document.getElementById("rhInput").value = clamp(Math.round(liveRh), 5, 100);
+      } catch (e) {
+        wxState.tempC = fallbackTemp;
+        wxState.rh = fallbackRh;
+        wxState.tmax7d = Number((fallbackTemp + 2.0).toFixed(1));
+        wxState.status = `Baseline profile loaded for ${city} (offline fallback)`;
+      }
+      recalculate();
+    }
+
+    async function fetchLiveWeatherByCityName(cityName) {
+      const compName = document.getElementById("companyDropdown").value;
+      const comp = COMPANIES[compName];
+      const seg = comp.segments[document.getElementById("segmentSelect").value];
+      if (cityName.trim().toLowerCase() === seg.city.toLowerCase()) {
+        return fetchLiveWeatherByCoords(seg.city, seg.lat, seg.lon, seg.defaultTemp, seg.defaultRh);
+      }
+      try {
+        const gRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cityName + ", India")}&format=json&limit=1`);
+        const gData = await gRes.json();
+        if (gData && gData.length) {
+          return fetchLiveWeatherByCoords(
+            gData[0].display_name.split(",")[0],
+            parseFloat(gData[0].lat),
+            parseFloat(gData[0].lon),
+            seg.defaultTemp,
+            seg.defaultRh
+          );
+        }
+      } catch (e) {}
+      return fetchLiveWeatherByCoords(cityName, seg.lat, seg.lon, seg.defaultTemp, seg.defaultRh);
+    }
+
+    function loadRecommendedCitiesForCompany() {
+      const compName = document.getElementById("companyDropdown").value;
+      const presets = RECOMMENDED_CITIES_BY_COMPANY[compName] || [];
+      candidateCityRows = presets.map((item) => ({ ...item }));
+      renderSiteGapInputs();
+      document.getElementById("siteRankResultBody").innerHTML =
+        `<tr><td colspan="7" style="color:var(--ink-faint);">Click <strong>Screen &amp; Rank Candidate Cities</strong> to fetch live telemetry and score candidates.</td></tr>`;
+      document.getElementById("siteScreenerSummary").textContent =
+        "Heat-continuity trade-off synthesis will appear here after screening candidate cities.";
+    }
+
+    function addCustomCandidateCity() {
+      const input = document.getElementById("addCandidateCityInput");
+      const raw = (input.value || "").trim();
+      if (!raw) return;
+      const exists = candidateCityRows.some((r) => r.city.toLowerCase() === raw.toLowerCase());
+      if (!exists) {
+        candidateCityRows.push({ city: raw, gridCooling: 3, hvacFit: 3, shiftFlex: 3, acclimatization: 3 });
+        renderSiteGapInputs();
+      }
+      input.value = "";
+    }
+
+    function renderSiteGapInputs() {
+      const tbody = document.getElementById("siteGapInputBody");
+      tbody.innerHTML = candidateCityRows.map((item, idx) => `
+        <tr data-idx="${idx}">
+          <td><strong>${item.city}</strong></td>
+          <td><input type="number" class="ctrl gap-grid" min="1" max="5" value="${item.gridCooling}" /></td>
+          <td><input type="number" class="ctrl gap-hvac" min="1" max="5" value="${item.hvacFit}" /></td>
+          <td><input type="number" class="ctrl gap-shift" min="1" max="5" value="${item.shiftFlex}" /></td>
+          <td><input type="number" class="ctrl gap-acclim" min="1" max="5" value="${item.acclimatization}" /></td>
+        </tr>
+      `).join("");
+    }
+
+    async function fetchCandidateWeatherParallel(city, seg) {
+      let tempC = seg.defaultTemp;
+      let rh = seg.defaultRh;
+      try {
+        const gRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(city + ", India")}&format=json&limit=1`);
+        const gData = await gRes.json();
+        if (gData && gData.length) {
+          const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${gData[0].lat}&longitude=${gData[0].lon}&current=temperature_2m,relative_humidity_2m`);
+          const wData = await wRes.json();
+          if (wData.current) {
+            tempC = Number(wData.current.temperature_2m ?? tempC);
+            rh = Number(wData.current.relative_humidity_2m ?? rh);
+          }
+        }
+      } catch (e) {}
+      return { tempC, rh };
+    }
+
+    async function runSiteScreener() {
+      const btn = document.getElementById("runSiteScreenerBtn");
+      btn.textContent = "Screening Cities...";
+
+      const comp = COMPANIES[document.getElementById("companyDropdown").value];
+      const seg = comp.segments[document.getElementById("segmentSelect").value];
+      const sh = SHIFTS[document.getElementById("shiftSelect").value];
+      const ipcc = IPCC_SCENARIOS[document.getElementById("ipccScenarioSelect").value];
+      const horizon = Number(document.getElementById("horizonSlider").value);
+      const targetYear = 2026 + horizon;
+
+      const processHeatC = Number(document.getElementById("processHeatInput").value) || 0;
+      const lossSensitivity = Number(document.getElementById("lossSensitivityInput").value) || sh.defaultSensitivity;
+      const headcount = Number(document.getElementById("headcountInput").value) || comp.defaultHeadcount;
+      const wage = Number(document.getElementById("wageInput").value) || comp.defaultWage;
+      const hotDays = Number(document.getElementById("daysInput").value) || 75;
+      const cw = Number(document.getElementById("climateWeightSlider").value) / 100;
+      const gw = 1 - cw;
+
+      const domRows = Array.from(document.querySelectorAll("#siteGapInputBody tr"));
+      const scoredInputs = domRows.map((tr, idx) => {
+        const base = candidateCityRows[idx] || { city: "City" };
+        const gridCooling = clamp(Number(tr.querySelector(".gap-grid").value) || 3, 1, 5);
+        const hvacFit = clamp(Number(tr.querySelector(".gap-hvac").value) || 3, 1, 5);
+        const shiftFlex = clamp(Number(tr.querySelector(".gap-shift").value) || 3, 1, 5);
+        const acclimatization = clamp(Number(tr.querySelector(".gap-acclim").value) || 3, 1, 5);
+        if (candidateCityRows[idx]) {
+          candidateCityRows[idx] = { ...base, gridCooling, hvacFit, shiftFlex, acclimatization };
+        }
+        const readinessScore = Number((((gridCooling + hvacFit + shiftFlex + acclimatization) / 20) * 100).toFixed(1));
+        return { city: base.city, gridCooling, hvacFit, shiftFlex, acclimatization, readinessScore };
+      });
+
+      const weatherList = await Promise.all(
+        scoredInputs.map((item) => fetchCandidateWeatherParallel(item.city, seg))
+      );
+
+      const results = scoredInputs.map((item, i) => {
+        const { tempC, rh } = weatherList[i];
+        const effTempC = tempC + processHeatC + sh.radiantC + ipcc.tempDriftC * horizon;
+        const { hiC, hiF } = computeHeatIndex(effTempC, rh);
+        const niosh = getNioshBand(hiF);
+        const lostHrsDay = Number((8 * niosh.restFraction * lossSensitivity).toFixed(2));
+        const lostHrsYr = Math.round(lostHrsDay * headcount * hotDays);
+        const costLakhs = Number(((lostHrsYr * wage) / 100000).toFixed(2));
+        const thermalFitScore = Number(clamp(100 - ((hiC - 24) / 28) * 100, 5, 98).toFixed(1));
+        const overallScore = Number((cw * thermalFitScore + gw * item.readinessScore).toFixed(1));
+        return { ...item, hiC, hiF, nioshLabel: niosh.label, costLakhs, thermalFitScore, overallScore };
+      });
+
+      results.sort((a, b) => b.overallScore - a.overallScore);
+
+      document.getElementById("siteRankResultBody").innerHTML = results.map((r, i) => `
+        <tr>
+          <td><strong>#${i + 1}</strong></td>
+          <td><strong>${r.city}</strong></td>
+          <td>${r.hiC.toFixed(1)}°C (${r.hiF}°F) · ${r.nioshLabel}</td>
+          <td>₹ ${r.costLakhs.toFixed(2)} L/yr</td>
+          <td>${r.thermalFitScore} / 100</td>
+          <td>${r.readinessScore} / 100</td>
+          <td><strong>${r.overallScore} / 100</strong></td>
+        </tr>
+      `).join("");
+
+      const top = results[0];
+      const runner = results[1];
+      document.getElementById("siteScreenerSummary").innerHTML = top
+        ? `<strong>Top Heat-Continuity Candidate (${targetYear} · ${ipcc.label}): ${top.city} (${top.overallScore}/100)</strong> — Thermal Fit: ${top.thermalFitScore}/100 (Shift Heat Cost ₹${top.costLakhs.toFixed(2)}L/yr) · Cooling Readiness: ${top.readinessScore}/100 (Grid Cooling ${top.gridCooling}/5, HVAC ${top.hvacFit}/5, Shift Flex ${top.shiftFlex}/5, Acclimatization ${top.acclimatization}/5).` +
+          (runner ? `<br/><strong>Runner-Up: ${runner.city} (${runner.overallScore}/100)</strong> — Thermal Fit ${runner.thermalFitScore}/100 vs. Cooling Readiness ${runner.readinessScore}/100.` : "")
+        : "No candidate cities listed.";
+
+      btn.textContent = "Screen & Rank Candidate Cities";
+    }
+
+    function onCompanyChange() {
+      forecastedRiskSet = null;
+      document.getElementById("horizonSlider").value = 0;
+
+      const compName = document.getElementById("companyDropdown").value;
+      const comp = COMPANIES[compName];
+
+      const segSel = document.getElementById("segmentSelect");
+      segSel.innerHTML = "";
+      Object.keys(comp.segments).forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        segSel.appendChild(opt);
+      });
+
+      document.getElementById("headcountInput").value = comp.defaultHeadcount;
+      document.getElementById("wageInput").value = comp.defaultWage;
+
+      const firstSeg = comp.segments[Object.keys(comp.segments)[0]];
+      document.getElementById("cityInput").value = firstSeg.city;
+      document.getElementById("tempInput").value = firstSeg.defaultTemp;
+      document.getElementById("rhInput").value = firstSeg.defaultRh;
+      document.getElementById("processHeatInput").value = firstSeg.processHeatC;
+
+      loadRecommendedCitiesForCompany();
+      recalculate();
+      fetchLiveWeatherByCoords(firstSeg.city, firstSeg.lat, firstSeg.lon, firstSeg.defaultTemp, firstSeg.defaultRh);
+    }
+
+    function onSegmentChange() {
+      forecastedRiskSet = null;
+      document.getElementById("horizonSlider").value = 0;
+
+      const compName = document.getElementById("companyDropdown").value;
+      const comp = COMPANIES[compName];
+      const seg = comp.segments[document.getElementById("segmentSelect").value];
+      document.getElementById("cityInput").value = seg.city;
+      document.getElementById("tempInput").value = seg.defaultTemp;
+      document.getElementById("rhInput").value = seg.defaultRh;
+      document.getElementById("processHeatInput").value = seg.processHeatC;
+      recalculate();
+      fetchLiveWeatherByCoords(seg.city, seg.lat, seg.lon, seg.defaultTemp, seg.defaultRh);
+    }
+
+    function onShiftChange() {
+      const sh = SHIFTS[document.getElementById("shiftSelect").value];
+      document.getElementById("lossSensitivityInput").value = sh.defaultSensitivity;
+      recalculate();
+    }
+
+    function resetToOriginalSite() {
+      forecastedRiskSet = null;
+      document.getElementById("horizonSlider").value = 0;
+      document.getElementById("scenarioSelect").value = "baseline";
+      onSegmentChange();
+    }
+
+    function renderFilings(compName, comp) {
+      document.getElementById("headerFilingsBar").innerHTML =
+        `<span class="header-filings-lbl">Verified Filings:</span>` +
+        comp.reports.map((r) =>
+          `<a class="chip-link" href="${r.url}" target="_blank" rel="noopener noreferrer">${r.title} · ${r.badge} ↗</a>`
+        ).join("");
+
+      document.getElementById("filingsHeader").textContent = `${compName} — Filings & Reference PDFs`;
+      document.getElementById("filingsScopeDesc").textContent = comp.disclosureScope;
+      document.getElementById("filingLinksGrid").innerHTML = comp.reports.map((r) => `
+        <a class="filing-item" href="${r.url}" target="_blank" rel="noopener noreferrer">
+          <span>${r.title}</span>
+          <span class="filing-pill">${r.badge}</span>
+        </a>
+      `).join("");
+    }
+
+    function buildDeterministicForecastRisks(snap) {
+      const hiDelta = Math.max(0, snap.forecast_heat_index_c - snap.heat_index_c);
+      const driftBoost = clamp(hiDelta * 3.5, 0, 22);
+      const isHumid = snap.humidity_pct >= 65;
+
+      return {
+        label: `Scenario Forecast · ${snap.location} (${snap.target_year})`,
+        p1: {
+          name: isHumid
+            ? "Humid Heatwave & Shift Thermal Load"
+            : "Extreme Ambient Heat & Shift Load",
+          score: clamp(snap.base_p1 + driftBoost + (isHumid ? 4 : 0), 10, 99),
+          note: isHumid
+            ? `High relative humidity (${snap.humidity_pct}%) and ${snap.target_year} warming push Shift Heat Index to ${snap.forecast_heat_index_c}°C in ${snap.location}.`
+            : `Ambient warming toward ${snap.target_year} elevates Shift Heat Index to ${snap.forecast_heat_index_c}°C at ${snap.location}.`
+        },
+        p2: {
+          name: "Equipment & Process Thermal Accumulation",
+          score: clamp(snap.base_p2 + driftBoost * 0.85, 10, 99),
+          note: `Shop-floor equipment heat (+${snap.process_heat_c}°C) compounds higher outdoor temperatures in ${snap.location} by ${snap.target_year}.`
+        },
+        p3: {
+          name: "Peak-Summer Grid & Cooling Continuity",
+          score: clamp(snap.base_p3 + driftBoost * 0.90, 10, 99),
+          note: `Increased HVAC/chiller load during peak summer heatwaves at ${snap.location} toward ${snap.target_year}.`
+        },
+        t1: {
+          name: "Workplace Heat-Safety & OHS Mandates",
+          score: clamp(snap.base_t1 + driftBoost * 0.95, 10, 99),
+          note: `Tightening occupational heat-stress rules, mandatory rest breaks, and BRSR safety reporting by ${snap.target_year}.`
+        },
+        t2: {
+          name: "Industrial Cooling & Ventilation Capex",
+          score: clamp(snap.base_t2 + driftBoost * 1.0, 10, 99),
+          note: `Capital upgrades required for active spot cooling, heat extraction, and insulated roofs by ${snap.target_year}.`
+        },
+        t3: {
+          name: "Summer Peak Tariff & Solar Cooling Shift",
+          score: clamp(snap.base_t3 + driftBoost * 0.85, 10, 99),
+          note: `Rising summer daytime power costs accelerating transition to captive solar cooling for ${snap.company} by ${snap.target_year}.`
+        }
+      };
+    }
+
+    async function handleGenerateForecastedRisks() {
+      const btn = document.getElementById("generateForecastBtn");
+      const enteredCity = document.getElementById("cityInput").value.trim();
+      if (enteredCity && enteredCity.toLowerCase() !== wxState.city.trim().toLowerCase()) {
+        btn.textContent = "Syncing City & Forecasting...";
+        await fetchLiveWeatherByCityName(enteredCity);
+      }
+
+      const snap = latestSnapshot;
+      const ollamaUrl = (document.getElementById("ollamaUrlInput").value || "http://localhost:11434").replace(/\/+$/, "");
+      const model = (document.getElementById("ollamaModelInput").value || "llama3.2").trim();
+
+      btn.textContent = "Generating Forecasted Risks...";
+      document.getElementById("riskForecastStatusPill").textContent = `Forecasting ${snap.location} (${snap.target_year})...`;
+
+      const prompt = [
+        "Focus STRICTLY on workplace extreme heat, thermal stress, cooling continuity, and heat-safety compliance in Indian industry (do NOT output water scarcity, floods, or plastic rules).",
+        "Return ONLY valid JSON (no markdown) with exact keys: p1, p2, p3, t1, t2, t3.",
+        "Each key must map to {\"name\": string, \"score\": number (0-100), \"note\": string}.",
+        "NAMING RULE: Each 'name' must be a concise 4-to-7-word title in Title Case (e.g., 'Humid Heatwave & Shift Thermal Load' or 'Industrial Cooling & Ventilation Capex'). Never put raw numbers or years inside 'name'.",
+        "p1, p2, p3 = Physical Heat Risks (ambient/humid heat, equipment/process thermal load, peak-summer cooling/grid strain).",
+        "t1, t2, t3 = Thermal Transition Risks (OHS heat-safety mandates, cooling retrofit capex, summer peak power tariff / solar cooling shift).",
+        `Company: ${snap.company} | Segment: ${snap.segment} | Location: ${snap.location} | Target Year: ${snap.target_year} (${snap.ipcc_scenario}) | Temp: ${snap.ambient_temp_c}°C | RH: ${snap.humidity_pct}% | Current HI: ${snap.heat_index_c}°C | Forecast HI: ${snap.forecast_heat_index_c}°C.`
+      ].join("\n");
+
+      try {
+        const res = await fetch(`${ollamaUrl}/api/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model, prompt, stream: false, format: "json", options: { num_predict: 360 } })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const parsed = JSON.parse(data.response);
+        if (!parsed.p1 || !parsed.t1) throw new Error("Missing expected risk keys");
+
+        forecastedRiskSet = {
+          label: `LLM Heat Forecast · ${snap.location} (${snap.target_year})`,
+          p1: { name: String(parsed.p1.name), score: Number(parsed.p1.score) || 55, note: String(parsed.p1.note || "") },
+          p2: { name: String(parsed.p2.name), score: Number(parsed.p2.score) || 55, note: String(parsed.p2.note || "") },
+          p3: { name: String(parsed.p3.name), score: Number(parsed.p3.score) || 55, note: String(parsed.p3.note || "") },
+          t1: { name: String(parsed.t1.name), score: Number(parsed.t1.score) || 55, note: String(parsed.t1.note || "") },
+          t2: { name: String(parsed.t2.name), score: Number(parsed.t2.score) || 55, note: String(parsed.t2.note || "") },
+          t3: { name: String(parsed.t3.name), score: Number(parsed.t3.score) || 55, note: String(parsed.t3.note || "") }
+        };
+      } catch (err) {
+        forecastedRiskSet = buildDeterministicForecastRisks(snap);
+      }
+
+      btn.textContent = "Generate Forecasted Risks";
+      recalculate();
+    }
+
+    function recalculate() {
+      const compName = document.getElementById("companyDropdown").value;
+      const comp = COMPANIES[compName];
+      const segName = document.getElementById("segmentSelect").value;
+      const seg = comp.segments[segName];
+      const shiftName = document.getElementById("shiftSelect").value;
+      const sh = SHIFTS[shiftName];
+      const scen = document.getElementById("scenarioSelect").value;
+      const ipccKey = document.getElementById("ipccScenarioSelect").value;
+      const ipcc = IPCC_SCENARIOS[ipccKey];
+
+      const horizon = Number(document.getElementById("horizonSlider").value);
+      const targetYear = 2026 + horizon;
+      const cityVal = document.getElementById("cityInput").value.trim() || seg.city;
+
+      const tempC = Number(document.getElementById("tempInput").value) || seg.defaultTemp;
+      const rh = Number(document.getElementById("rhInput").value) || seg.defaultRh;
+      const processHeatC = Number(document.getElementById("processHeatInput").value) ?? seg.processHeatC;
+      const lossSensitivity = Number(document.getElementById("lossSensitivityInput").value) || sh.defaultSensitivity;
+      const headcount = Number(document.getElementById("headcountInput").value) || comp.defaultHeadcount;
+      const wage = Number(document.getElementById("wageInput").value) || comp.defaultWage;
+      const hotDays = Number(document.getElementById("daysInput").value) || 75;
+      const kriThresholdLakhs = Number(document.getElementById("kriThresholdInput").value) || 15;
+
+      const gridAdd = scen === "grid_cut" ? 20 : scen === "mitigated" ? -18 : 0;
+
+      document.getElementById("entityTitle").textContent = compName;
+      document.getElementById("entityDesc").textContent = comp.disclosedVsModeled;
+      document.getElementById("entityBadge").textContent = comp.tier;
+      document.getElementById("horizonLabel").textContent = horizon;
+      document.getElementById("horizonEndYear").textContent = targetYear;
+      document.getElementById("kpiFcYear").textContent = targetYear;
+      document.getElementById("trajectorySub").textContent = `Deterministic sensitivity curve anchored to ${ipcc.label} (+${ipcc.tempDriftC}°C/yr thermal drift).`;
+      document.getElementById("baseSiteHint").innerHTML =
+        `Original site: <strong>${seg.city}</strong> (2026). Enter a new city or move Forecast Horizon, then click <strong>Generate Forecasted Risks</strong>.`;
+
+      renderFilings(compName, comp);
+
+      document.getElementById("wxStatusText").textContent = wxState.status;
+      document.getElementById("wxRawText").textContent = `Open-Meteo: ${wxState.tempC.toFixed(1)}°C · ${Math.round(wxState.rh)}% RH · 7d Max ${wxState.tmax7d}°C`;
+
+      const effTempC = Number((tempC + processHeatC + sh.radiantC).toFixed(2));
+      const { hiC, hiF } = computeHeatIndex(effTempC, rh);
+      const niosh = getNioshBand(hiF);
+
+      const d1 = Number(clamp(((hiC - 24) / 28) * 100, 0, 100).toFixed(1));
+      const d2 = Number(clamp((0.65 * d1 + 35) * (sh.metabolic / 1.35), 0, 100).toFixed(1));
+      const d3 = Number(clamp(seg.coolingVuln * 75 + 0.25 * d1 + gridAdd, 5, 100).toFixed(1));
+      const d4 = Number(clamp(sh.unacclim * 110 + 0.45 * d1, 0, 100).toFixed(1));
+
+      const lostHrsDay = Number((8 * niosh.restFraction * lossSensitivity).toFixed(2));
+      const lostHrsYr = Math.round(lostHrsDay * headcount * hotDays);
+      const costInr = lostHrsYr * wage;
+      const costLakhs = Number((costInr / 100000).toFixed(2));
+      const d5 = Number(clamp((lostHrsDay / 3.0) * 100, 0, 100).toFixed(1));
+
+      const baseP1 = Number(clamp((0.65 * d1 + 35 * (processHeatC / 4.5)) * (seg.physMult / 1.2), 0, 100).toFixed(1));
+      const baseP2 = Number(clamp(d2 * (seg.physMult / 1.15), 0, 100).toFixed(1));
+      const baseP3 = Number(clamp(d3 * (seg.physMult / 1.15), 0, 100).toFixed(1));
+
+      const [tb1, tb2, tb3] = seg.tBases;
+      const baseT1 = Number(clamp(tb1 * (0.65 + 0.0045 * d4) * (seg.transMult / 1.15), 0, 100).toFixed(1));
+      const baseT2 = Number(clamp(tb2 * (0.65 + 0.0045 * d3) * (seg.transMult / 1.15), 0, 100).toFixed(1));
+      const baseT3 = Number(clamp(tb3 * (0.65 + 0.0045 * d5) * (seg.transMult / 1.15), 0, 100).toFixed(1));
+
+      let barItems;
+      let modeLabel = "Filing Baseline";
+      let modeCls = "p-mod";
+
+      if (forecastedRiskSet) {
+        modeLabel = forecastedRiskSet.label;
+        modeCls = "p-high";
+        barItems = [
+          { ...forecastedRiskSet.p1, val: Number(clamp(forecastedRiskSet.p1.score, 0, 100).toFixed(1)), type: "Physical" },
+          { ...forecastedRiskSet.p2, val: Number(clamp(forecastedRiskSet.p2.score, 0, 100).toFixed(1)), type: "Physical" },
+          { ...forecastedRiskSet.p3, val: Number(clamp(forecastedRiskSet.p3.score, 0, 100).toFixed(1)), type: "Physical" },
+          { ...forecastedRiskSet.t1, val: Number(clamp(forecastedRiskSet.t1.score, 0, 100).toFixed(1)), type: "Transition" },
+          { ...forecastedRiskSet.t2, val: Number(clamp(forecastedRiskSet.t2.score, 0, 100).toFixed(1)), type: "Transition" },
+          { ...forecastedRiskSet.t3, val: Number(clamp(forecastedRiskSet.t3.score, 0, 100).toFixed(1)), type: "Transition" }
+        ];
+      } else {
+        const r = comp.riskItems;
+        barItems = [
+          { name: r.p1.name, note: r.p1.note, val: baseP1, type: "Physical" },
+          { name: r.p2.name, note: r.p2.note, val: baseP2, type: "Physical" },
+          { name: r.p3.name, note: r.p3.note, val: baseP3, type: "Physical" },
+          { name: r.t1.name, note: r.t1.note, val: baseT1, type: "Transition" },
+          { name: r.t2.name, note: r.t2.note, val: baseT2, type: "Transition" },
+          { name: r.t3.name, note: r.t3.note, val: baseT3, type: "Transition" }
+        ];
+      }
+
+      document.getElementById("riskModeBadge").textContent = modeLabel;
+      document.getElementById("riskModeBadge").className = `pill ${modeCls}`;
+      document.getElementById("riskForecastStatusPill").textContent = modeLabel;
+
+      const physScore = Number(((barItems[0].val + barItems[1].val + barItems[2].val) / 3).toFixed(1));
+      const transScore = Number(((barItems[3].val + barItems[4].val + barItems[5].val) / 3).toFixed(1));
+      const compRisk = Number(((physScore + transScore) / 2).toFixed(1));
+      const beta = ipcc.riskGrowthBeta;
+      const fcRisk = Number(clamp(compRisk * Math.pow(1 + beta, horizon), 0, 100).toFixed(1));
+      const fcHiC = Number((hiC + ipcc.tempDriftC * horizon).toFixed(1));
+
+      document.getElementById("kpiHi").textContent = `${hiC.toFixed(1)} °C (${hiF}°F)`;
+      document.getElementById("kpiHiBand").innerHTML = `<span class="pill ${niosh.cls}">${niosh.label}</span>`;
+      document.getElementById("kpiCompRisk").textContent = `${compRisk} / 100`;
+      document.getElementById("kpiPhysTrans").textContent = `Physical: ${physScore} · Transition: ${transScore}`;
+      document.getElementById("kpiFcRisk").textContent = `${fcRisk} / 100`;
+      document.getElementById("kpiFcHi").textContent = `Est. Heat Index: ${fcHiC} °C (${ipcc.label})`;
+      document.getElementById("kpiCost").textContent = `₹ ${costLakhs.toFixed(2)} L`;
+      document.getElementById("kpiHours").textContent = `${lostHrsYr.toLocaleString()} hrs/yr (${lostHrsDay} hrs/worker/day)`;
+
+      updateMap(cityVal, wxState.lat, wxState.lon, hiC, compRisk);
+
+      document.getElementById("barChartTitle").textContent = `${compName} (${cityVal} · ${targetYear}) — Physical vs. Transition Heat Risks`;
+      document.getElementById("nativeRiskBars").innerHTML = barItems.map((b) => `
+        <div class="risk-row">
+          <div class="risk-row-top">
+            <span class="risk-name">${b.name}</span>
+            <span class="risk-score-tag" style="color: ${b.type === "Physical" ? "var(--phys)" : "var(--trans)"};">
+              ${b.val.toFixed(1)} · ${b.type}
+            </span>
+          </div>
+          <div class="risk-rationale">${b.note || ""}</div>
+          <div class="risk-track">
+            <div class="${b.type === "Physical" ? "risk-fill-phys" : "risk-fill-trans"}" style="width: ${b.val}%;"></div>
+          </div>
+        </div>
+      `).join("");
+
+      if (typeof Chart !== "undefined") {
+        const yrs = [];
+        const hiSeries = [];
+        const riskSeries = [];
+        const maxH = Math.max(1, horizon);
+        for (let y = 0; y <= maxH; y++) {
+          yrs.push(String(2026 + y));
+          hiSeries.push(Number((hiC + ipcc.tempDriftC * y).toFixed(1)));
+          riskSeries.push(Number(clamp(compRisk * Math.pow(1 + beta, y), 0, 100).toFixed(1)));
+        }
+        if (lineChart) lineChart.destroy();
+        lineChart = new Chart(document.getElementById("forecastLineChart"), {
+          type: "line",
+          data: {
+            labels: yrs,
+            datasets: [
+              { label: "Heat Index (°C)", data: hiSeries, borderColor: "#9a3412", backgroundColor: "#9a3412", yAxisID: "y", tension: 0.25, borderWidth: 2 },
+              { label: "Heat-Risk Score (0–100)", data: riskSeries, borderColor: "#1e40af", backgroundColor: "#1e40af", yAxisID: "y1", tension: 0.25, borderWidth: 2 }
+            ]
+          },
+          options: {
+            responsive: true,
+            scales: {
+              x: { ticks: { color: "#52525b" }, grid: { color: "#f4f4f5" } },
+              y: { position: "left", title: { display: true, text: "Heat Index (°C)", color: "#9a3412" }, ticks: { color: "#9a3412" }, grid: { color: "#e4e4e7" } },
+              y1: { position: "right", min: 0, max: 100, title: { display: true, text: "Risk Score", color: "#1e40af" }, ticks: { color: "#1e40af" }, grid: { drawOnChartArea: false } }
+            },
+            plugins: { legend: { labels: { color: "#18181b", usePointStyle: true } } }
+          }
+        });
+      }
+
+      document.getElementById("liveFormulasBox").innerHTML = `
+        <strong>Effective Shift Temperature:</strong> ${tempC}°C (ambient) + ${processHeatC}°C (equipment) + ${sh.radiantC}°C (shift) = <strong>${effTempC}°C</strong><br/>
+        <strong>NOAA / OSHA-NIOSH Heat Index:</strong> Rothfusz(${effTempC}°C, ${rh}%) = <strong>${hiC}°C (${hiF}°F)</strong> → <strong>${niosh.label}</strong> (${niosh.workRest})<br/>
+        <strong>Composite Heat Risk (Equal 50/50 Avg):</strong> (${physScore} Physical + ${transScore} Transition) / 2 = <strong>${compRisk} / 100</strong><br/>
+        <strong>Forecast Heat Risk (${targetYear} · ${ipcc.label}):</strong> clamp(${compRisk} × (1 + ${beta})^${horizon}, 0, 100) = <strong>${fcRisk} / 100</strong> (Est. HI: ${fcHiC}°C)<br/>
+        <strong>Annual Shift Heat Cost:</strong> 8 hrs × ${(niosh.restFraction * 100).toFixed(0)}% (NIOSH rest share) × ${lossSensitivity} (sensitivity) × ${headcount} workers × ${hotDays} days × ₹${wage} = <strong>₹${costLakhs.toFixed(2)} Lakhs (${lostHrsYr.toLocaleString()} hrs)</strong>
+      `;
+
+      const dims = [
+        { title: "1. Heat Index Load", val: d1, desc: "Ambient + humidity thermal load (24°C–52°C scale).", form: "clamp(((HI_°C - 24) / 28) × 100, 0, 100)" },
+        { title: "2. Shift Workload Heat", val: d2, desc: `Metabolic exertion multiplier: ${sh.metabolic}x.`, form: "clamp((0.65×D1 + 35) × (Metabolic/1.35), 0, 100)" },
+        { title: "3. Cooling & Grid Strain", val: d3, desc: "Facility cooling & summer power-cut vulnerability.", form: "clamp(CoolingVuln×75 + 0.25×D1 + GridAdd, 5, 100)" },
+        { title: "4. Workforce Exposure", val: d4, desc: `Unacclimatized worker share: ${Math.round(sh.unacclim * 100)}%.`, form: "clamp(Unacclim×110 + 0.45×D1, 0, 100)" },
+        { title: "5. Productivity & Cost", val: d5, desc: `NIOSH rest-break drag: ${lostHrsDay} hrs/worker/day.`, form: "clamp((LostHrsDay / 3.0) × 100, 0, 100)" }
+      ];
+      document.getElementById("dimensionsGrid").innerHTML = dims.map((d) => `
+        <div class="panel" style="margin-bottom: 0;">
+          <div class="sec-title">${d.title} — ${d.val}/100</div>
+          <div class="sec-sub">${d.desc}</div>
+          <div class="mono-panel">${d.form}</div>
+        </div>
+      `).join("");
+
+      const hiKri = hiF > 115 ? "EXTREME (>115°F)" : hiF >= 103 ? "HIGH (103–115°F)" : hiF >= 91 ? "MOD (91–102°F)" : "LOWER (<91°F)";
+      const costKri = costLakhs > kriThresholdLakhs ? `ESCALATE (>₹${kriThresholdLakhs}L/yr)` : `WITHIN BUDGET (≤₹${kriThresholdLakhs}L/yr)`;
+      const isAlert = hiF >= 103 || costLakhs > kriThresholdLakhs;
+      const actionStroke = isAlert ? "#9a3412" : "#18181b";
+      const actionFill = isAlert ? "#fff7ed" : "#f4f4f5";
+      const kriHiStroke = hiF >= 103 ? "#9a3412" : "#065f46";
+      const kriCostStroke = costLakhs > kriThresholdLakhs ? "#9a3412" : "#1e40af";
+
+      document.getElementById("gateHeader").textContent = `Operational Gatekeeper Flowchart — ${compName} (${niosh.label})`;
+      document.getElementById("gateActionCopy").textContent = `OSHA-NIOSH Schedule: ${niosh.workRest} (${(niosh.restFraction * 100).toFixed(0)}% rest fraction) · Required Controls: ${niosh.controls}`;
+
+      document.getElementById("gateFlowchartSvg").innerHTML = `
+        <svg viewBox="0 0 1120 270" width="100%" style="min-width: 920px; display: block; font-family: 'Inter', sans-serif;">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#71717a" />
+            </marker>
+          </defs>
+          <line x1="185" y1="135" x2="235" y2="135" stroke="#71717a" stroke-width="1.8" marker-end="url(#arrow)" />
+          <path d="M 415 120 L 445 120 L 445 65 L 475 65" fill="none" stroke="#9a3412" stroke-width="1.8" marker-end="url(#arrow)" />
+          <path d="M 415 150 L 445 150 L 445 205 L 475 205" fill="none" stroke="#1e40af" stroke-width="1.8" marker-end="url(#arrow)" />
+          <line x1="655" y1="65" x2="705" y2="65" stroke="#9a3412" stroke-width="1.8" marker-end="url(#arrow)" />
+          <line x1="655" y1="205" x2="705" y2="205" stroke="#1e40af" stroke-width="1.8" marker-end="url(#arrow)" />
+          <path d="M 885 65 L 912 65 L 912 120 L 938 120" fill="none" stroke="#71717a" stroke-width="1.8" marker-end="url(#arrow)" />
+          <path d="M 885 205 L 912 205 L 912 150 L 938 150" fill="none" stroke="#71717a" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="10" y="95" width="175" height="80" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.5" />
+          <text x="97" y="118" text-anchor="middle" font-size="10" font-weight="700" fill="#71717a">1. LIVE TELEMETRY</text>
+          <text x="97" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#18181b">${tempC}°C · ${rh}% RH</text>
+          <text x="97" y="157" text-anchor="middle" font-size="11" fill="#52525b">${cityVal} · T_eff ${effTempC}°C</text>
+
+          <rect x="235" y="95" width="180" height="80" rx="10" fill="#ffffff" stroke="#18181b" stroke-width="1.6" />
+          <text x="325" y="118" text-anchor="middle" font-size="10" font-weight="700" fill="#71717a">2. OSHA-NIOSH HI</text>
+          <text x="325" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#18181b">${hiC}°C (${hiF}°F)</text>
+          <text x="325" y="157" text-anchor="middle" font-size="11" fill="#52525b">Composite: ${compRisk}/100</text>
+
+          <rect x="475" y="25" width="180" height="80" rx="10" fill="#fff7ed" stroke="#9a3412" stroke-width="1.6" />
+          <text x="565" y="48" text-anchor="middle" font-size="10" font-weight="700" fill="#9a3412">PHYSICAL HEAT RISK</text>
+          <text x="565" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#18181b">${physScore} / 100</text>
+          <text x="565" y="87" text-anchor="middle" font-size="11" fill="#52525b">Equip +${processHeatC}°C · Shift +${sh.radiantC}°C</text>
+
+          <rect x="475" y="165" width="180" height="80" rx="10" fill="#eff6ff" stroke="#1e40af" stroke-width="1.6" />
+          <text x="565" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="#1e40af">TRANSITION HEAT RISK</text>
+          <text x="565" y="208" text-anchor="middle" font-size="14" font-weight="700" fill="#18181b">${transScore} / 100</text>
+          <text x="565" y="227" text-anchor="middle" font-size="11" fill="#52525b">${compName}</text>
+
+          <rect x="705" y="25" width="180" height="80" rx="10" fill="#ffffff" stroke="${kriHiStroke}" stroke-width="1.6" />
+          <text x="795" y="48" text-anchor="middle" font-size="10" font-weight="700" fill="#71717a">KRI 1 · NIOSH BAND</text>
+          <text x="795" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="${kriHiStroke}">${hiKri}</text>
+          <text x="795" y="87" text-anchor="middle" font-size="11" fill="#52525b">Rest Share: ${(niosh.restFraction * 100).toFixed(0)}%</text>
+
+          <rect x="705" y="165" width="180" height="80" rx="10" fill="#ffffff" stroke="${kriCostStroke}" stroke-width="1.6" />
+          <text x="795" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="#71717a">KRI 2 · SHIFT LOSS</text>
+          <text x="795" y="208" text-anchor="middle" font-size="12.5" font-weight="700" fill="${kriCostStroke}">₹${costLakhs.toFixed(2)}L / yr</text>
+          <text x="795" y="227" text-anchor="middle" font-size="11" fill="#52525b">${costKri}</text>
+
+          <rect x="938" y="85" width="172" height="100" rx="10" fill="${actionFill}" stroke="${actionStroke}" stroke-width="2" />
+          <text x="1024" y="110" text-anchor="middle" font-size="10" font-weight="700" fill="${actionStroke}">GATEKEEPER ACTION</text>
+          <text x="1024" y="131" text-anchor="middle" font-size="12.5" font-weight="700" fill="#18181b">${niosh.workRest}</text>
+          <text x="1024" y="151" text-anchor="middle" font-size="10.5" fill="#52525b">${lostHrsYr.toLocaleString()} hrs/yr at risk</text>
+          <text x="1024" y="169" text-anchor="middle" font-size="10" font-weight="600" fill="${actionStroke}">${isAlert ? "ESCALATE & COOL" : "STANDARD PROTOCOL"}</text>
+        </svg>
+      `;
+
+      document.getElementById("httpEndpointsBox").innerHTML = `
+        <strong>Open-Meteo Endpoint:</strong> ${wxState.wxUrl}<br/>
+        <strong>Status:</strong> ${wxState.status}
+      `;
+      document.getElementById("liveWxJsonBox").textContent = JSON.stringify({
+        city: cityVal,
+        latitude: wxState.lat,
+        longitude: wxState.lon,
+        current_temp_c: wxState.tempC,
+        current_rh_pct: wxState.rh,
+        max_temp_7d_c: wxState.tmax7d,
+        raw_current: wxState.rawWx.current || {}
+      }, null, 2);
+
+      latestSnapshot = {
+        engine: "THERMASHIELD",
+        company: compName,
+        tier: comp.tier,
+        disclosure_scope: comp.disclosureScope,
+        segment: segName,
+        shift: shiftName,
+        location: cityVal,
+        base_segment_city: seg.city,
+        target_year: targetYear,
+        horizon_years: horizon,
+        ipcc_scenario: ipcc.label,
+        ambient_temp_c: tempC,
+        humidity_pct: rh,
+        process_heat_c: processHeatC,
+        effective_temp_c: effTempC,
+        heat_index_c: hiC,
+        heat_index_f: hiF,
+        osha_niosh_band: niosh.label,
+        work_rest_schedule: niosh.workRest,
+        niosh_rest_fraction: niosh.restFraction,
+        loss_sensitivity_factor: lossSensitivity,
+        required_controls: niosh.controls,
+        base_p1: baseP1,
+        base_p2: baseP2,
+        base_p3: baseP3,
+        base_t1: baseT1,
+        base_t2: baseT2,
+        base_t3: baseT3,
+        physical_score: physScore,
+        transition_score: transScore,
+        composite_risk: compRisk,
+        forecast_heat_index_c: fcHiC,
+        forecast_risk: fcRisk,
+        lost_hours_per_year: lostHrsYr,
+        annual_cost_inr: costInr,
+        kri_threshold_lakhs: kriThresholdLakhs,
+        risk_mode: modeLabel,
+        active_risks: barItems
+      };
+
+      document.getElementById("nioshJsonBox").textContent = JSON.stringify(latestSnapshot, null, 2);
+
+      document.getElementById("readmeCopy").innerHTML = `
+        <strong>Target User:</strong> Plant Head, HR Head, or Operations Manager evaluating workplace extreme heat and shift continuity.<br/>
+        <strong>Disclosure Scope (${compName}):</strong> ${comp.disclosureScope}.<br/>
+        <strong>Disclosed vs. Modeled:</strong> ${comp.disclosedVsModeled}<br/>
+        <strong>Transparency Boundary:</strong> Outdoor weather is fetched live via Open-Meteo; Heat Index and work/rest ratios follow official NOAA/OSHA-NIOSH equations; trajectory curves follow citable IPCC AR6 pathways; equipment heat offset, shift sensitivity, headcount, hourly wage, and KRI budget triggers are configurable facility inputs.
+      `;
+
+      document.getElementById("assumpTableBody").innerHTML = `
+        <tr><td>Outdoor Temperature &amp; Humidity</td><td>Open-Meteo Forecast API (Live Browser Fetch)</td><td>Real Live API</td></tr>
+        <tr><td>Heat Index &amp; Work-Rest Fractions</td><td>NOAA / OSHA-NIOSH Rothfusz Regression &amp; Bands</td><td>Official Standard</td></tr>
+        <tr><td>Multi-Year Warming Trajectory</td><td>IPCC AR6 SSP2-4.5 / SSP5-8.5 Pathways</td><td>Citable Climate Scenario</td></tr>
+        <tr><td>Risk Aggregation &amp; Company Scope</td><td>Equal-Weighted Average (50/50) &amp; Public BRSR Filings</td><td>Transparent MCDA / Disclosed</td></tr>
+        <tr><td>Equipment Heat, Loss Sensitivity, Wage &amp; KRI Trigger</td><td>Editable UI Inputs (Pre-filled Sector Defaults)</td><td>Configurable Plant Input</td></tr>
+      `;
+    }
+
+    function answerRiskQuestion(question, snap) {
+      const q = question.toLowerCase();
+      const physLines = snap.active_risks.filter((r) => r.type === "Physical").map((r) => `• ${r.name} (${r.val.toFixed(1)}): ${r.note}`).join("\n");
+      const transLines = snap.active_risks.filter((r) => r.type === "Transition").map((r) => `• ${r.name} (${r.val.toFixed(1)}): ${r.note}`).join("\n");
+
+      if (q.includes("cost") || q.includes("loss") || q.includes("wage") || q.includes("hour")) {
+        return `[${snap.risk_mode}] Annual Shift Heat Cost is ₹${(snap.annual_cost_inr / 100000).toFixed(2)} Lakhs/yr (${snap.lost_hours_per_year.toLocaleString()} hrs/yr), derived from the OSHA-NIOSH ${snap.work_rest_schedule} band (${(snap.niosh_rest_fraction * 100).toFixed(0)}% rest share) × ${snap.loss_sensitivity_factor} shift sensitivity factor.`;
+      }
+      if (q.includes("transition") || q.includes("policy") || q.includes("brsr") || q.includes("capex") || q.includes("tariff")) {
+        return `[${snap.risk_mode}] Thermal Transition Risks (${snap.transition_score}/100) represent heat-safety mandates, cooling retrofit capex, and peak-summer power tariff shifts:\n${transLines}`;
+      }
+      if (q.includes("physical") || q.includes("heat") || q.includes("humidity") || q.includes("cooling")) {
+        return `[${snap.risk_mode}] Physical Heat Risks (${snap.physical_score}/100) at ${snap.location} (${snap.target_year}):\n${physLines}`;
+      }
+      return `[${snap.risk_mode}] ${snap.company} · ${snap.location} (${snap.target_year}) — Physical Heat ${snap.physical_score}/100, Thermal Transition ${snap.transition_score}/100, Equal-Weighted Composite ${snap.composite_risk}/100, Shift Cost ₹${(snap.annual_cost_inr / 100000).toFixed(2)}L/yr.\nPhysical:\n${physLines}\nTransition:\n${transLines}`;
+    }
+
+    async function askRiskChatbot() {
+      const inputEl = document.getElementById("chatInput");
+      const question = inputEl.value.trim();
+      if (!question) return;
+      inputEl.value = "";
+
+      const snap = latestSnapshot;
+      const ollamaUrl = (document.getElementById("ollamaUrlInput").value || "http://localhost:11434").replace(/\/+$/, "");
+      const model = (document.getElementById("ollamaModelInput").value || "llama3.2").trim();
+
+      appendChat("user", "You", question);
+
+      const sysContext = JSON.stringify({
+        company: snap.company,
+        segment: snap.segment,
+        location: snap.location,
+        target_year: snap.target_year,
+        ipcc_scenario: snap.ipcc_scenario,
+        risk_mode: snap.risk_mode,
+        temp_c: snap.ambient_temp_c,
+        rh_pct: snap.humidity_pct,
+        heat_index_c: snap.heat_index_c,
+        heat_index_f: snap.heat_index_f,
+        niosh_band: snap.osha_niosh_band,
+        work_rest_schedule: snap.work_rest_schedule,
+        physical_score: snap.physical_score,
+        transition_score: snap.transition_score,
+        composite_risk: snap.composite_risk,
+        forecast_risk: snap.forecast_risk,
+        annual_cost_inr: snap.annual_cost_inr,
+        displayed_risks: snap.active_risks
+      });
+
+      try {
+        const res = await fetch(`${ollamaUrl}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            stream: false,
+            options: { num_predict: 220 },
+            messages: [
+              {
+                role: "system",
+                content: `Explain the Physical and Transition heat risks shown on THERMASHIELD briefly and clearly using this live dashboard state: ${sysContext}`
+              },
+              { role: "user", content: question }
+            ]
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const reply = (data.message && data.message.content) || "No response returned.";
+        appendChat("assistant", `Ollama · ${model}`, reply);
+      } catch (err) {
+        appendChat("assistant", "THERMASHIELD Q&A", answerRiskQuestion(question, snap));
+      }
+    }
+
+    const compDropdown = document.getElementById("companyDropdown");
+    Object.keys(COMPANIES).forEach((name) => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = COMPANIES[name].dropdownLabel;
+      compDropdown.appendChild(opt);
+    });
+
+    const shiftSel = document.getElementById("shiftSelect");
+    Object.keys(SHIFTS).forEach((s) => {
+      const opt = document.createElement("option");
+      opt.value = s;
+      opt.textContent = s;
+      shiftSel.appendChild(opt);
+    });
+
+    compDropdown.addEventListener("change", onCompanyChange);
+    document.getElementById("segmentSelect").addEventListener("change", onSegmentChange);
+    document.getElementById("shiftSelect").addEventListener("change", onShiftChange);
+    document.getElementById("refreshWxBtn").addEventListener("click", () => {
+      fetchLiveWeatherByCityName(document.getElementById("cityInput").value || "Haridwar");
+    });
+
+    document.getElementById("generateForecastBtn").addEventListener("click", handleGenerateForecastedRisks);
+    document.getElementById("resetOriginalBtn").addEventListener("click", resetToOriginalSite);
+
+    [
+      "scenarioSelect", "ipccScenarioSelect", "horizonSlider",
+      "tempInput", "rhInput", "processHeatInput", "lossSensitivityInput",
+      "headcountInput", "wageInput", "daysInput", "kriThresholdInput"
+    ].forEach((id) => {
+      document.getElementById(id).addEventListener("input", recalculate);
+      document.getElementById(id).addEventListener("change", recalculate);
+    });
+
+    document.getElementById("cityInput").addEventListener("change", () => {
+      fetchLiveWeatherByCityName(document.getElementById("cityInput").value || "Haridwar");
+    });
+
+    document.getElementById("sendChatBtn").addEventListener("click", askRiskChatbot);
+    document.getElementById("chatInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") askRiskChatbot();
+    });
+
+    document.getElementById("addFilingBtn").addEventListener("click", () => {
+      const title = document.getElementById("newFilingTitle").value.trim();
+      const badge = document.getElementById("newFilingBadge").value.trim() || "New Filing";
+      const url = document.getElementById("newFilingUrl").value.trim();
+      if (!title || !url) return;
+      const compName = document.getElementById("companyDropdown").value;
+      COMPANIES[compName].reports.push({ title, badge, url });
+      document.getElementById("newFilingTitle").value = "";
+      document.getElementById("newFilingBadge").value = "";
+      document.getElementById("newFilingUrl").value = "";
+      recalculate();
+    });
+
+    document.getElementById("addCandidateCityBtn").addEventListener("click", addCustomCandidateCity);
+    document.getElementById("addCandidateCityInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addCustomCandidateCity();
+    });
+    document.getElementById("climateWeightSlider").addEventListener("input", (e) => {
+      const cw = Number(e.target.value);
+      document.getElementById("climateWeightVal").textContent = cw;
+      document.getElementById("gapWeightVal").textContent = 100 - cw;
+    });
+    document.getElementById("runSiteScreenerBtn").addEventListener("click", runSiteScreener);
+
+    document.querySelectorAll(".tab-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-link").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-section").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        if (mapInstance) setTimeout(() => mapInstance.invalidateSize(), 50);
+      });
+    });
+
+    onCompanyChange();
+  </script>
+</body>
+</html>
